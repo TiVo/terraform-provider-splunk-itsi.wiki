@@ -1,0 +1,758 @@
+## Overview
+## Install The Splunk ITSI Plugin
+```terraform
+terraform {
+  required_providers {
+    itsi = {
+      source  = "tivo/splunk-itsi"
+      version = "0.8.4"
+    }
+  }
+}
+```
+<table>
+<tr>
+<td>
+
+```terraform
+provider "itsi" {
+  user     = changeme
+  password = changeme
+  host     = changeme
+  port     = changeme
+  #Disable ssl checks:
+  #insecure = true
+}
+```
+
+</td>
+<td>  
+
+```terraform
+provider "itsi" {
+    access_token = changeme
+
+    host = changeme
+    port = changeme
+}
+```
+
+</td>
+</tr>
+</table>
+
+## Creating The First Tree
+
+### Splunk Search
+
+
+```terraform
+data "itsi_splunk_search" "guide_itsi_entity_search" {
+
+  search {
+    query = <<EOT
+       search index=_internal host=itsi*
+        | stats dc(host) by host
+        | eval entity_type="guide_itsi_host"
+        | table host, entity_type
+    EOT
+
+    earliest_time = "-4h"
+  }
+
+  search {
+    query = <<EOT
+      | rest splunk_server=itsi* /services/server/info
+      | stats values(server_roles) as server_roles by splunk_server
+      | rename splunk_server as host
+      | fieldformat server_roles=tostring(server_roles)
+    EOT
+    earliest_time = "-15m"
+  }
+  join_fields = ["host"]
+}
+```
+```terraform
+output "splunk_search_data" {
+  value = data.itsi_splunk_search.guide_itsi_entity_search.results
+}
+```
+
+<pre><code>
+Outputs:
+splunk_search_data = tolist([
+  tomap({
+    "entity_type" = "guide_itsi_host"
+    "host" = "itsi-validator01.oip1.tivo.com"
+    <strong>"server_roles" = "cluster_search_head indexer kv_store search_head"</strong>
+  }),
+  tomap({
+    "entity_type" = "guide_itsi_host"
+    "host" = "itsi-deployer01.oip1.tivo.com"
+  }),
+  tomap({
+    "entity_type" = "guide_itsi_host"
+    "host" = "itsi-searchhead01.oip1.tivo.com"
+  }),
+  tomap({
+    "entity_type" = "guide_itsi_host"
+    "host" = "itsi-searchhead02.oip1.tivo.com"
+  }),
+  tomap({
+    "entity_type" = "guide_itsi_host"
+    "host" = "itsi-searchhead03.oip1.tivo.com"
+  }),
+])
+</code></pre>
+### Entities
+
+```terraform
+data "itsi_entity_type" "guide_itsi_host" {
+  title = "guide_itsi_host"
+}
+```
+```terraform
+resource "itsi_entity" "guide_itsi_entities" {
+  for_each = { for entity in data.itsi_splunk_search.guide_itsi_entity_search.results:  entity["host"] => entity }
+
+  title           = each.key
+  aliases = {
+    "entity"      =  each.key
+    "entityTitle" =  each.key
+    "host" = each.key
+  }
+  info = {
+    "entityType" = each.value["entity_type"]
+    "serverRoles" = try(each.value["server_roles"], "unknown")
+  }
+
+  entity_type_ids = [ data.itsi_entity_type.guide_itsi_host.id]
+
+```
+![guide_entities_list](https://user-images.githubusercontent.com/10566979/172616295-b30f3d67-f1ec-417e-a2bc-67444a80e315.png)
+
+### Kpi Base Searches
+
+```terraform
+resource "itsi_kpi_base_search" "guide_kpi_base_search_success_job_runtime" {
+  title = "ITSI GUIDE: Success Job Runtime"
+  alert_period = "5"
+  search_alert_earliest = "60"
+  alert_lag = "60"
+  is_entity_breakdown = false
+  entity_breakdown_id_fields = ""
+  is_service_entity_filter = true
+  entity_id_fields = "host"
+  base_search =  <<EOT
+      index=_internal sourcetype=scheduler status="success"
+      | bin span=5m _time
+      | search host=*itsi*
+      | stats avg(run_time) as avg_runtime by _time, host
+    EOT
+  description = "Success Job Runtime"
+  metrics {
+    title = "Avg Job Runtime"
+    threshold_field = "avg_runtime"
+    unit = "sec"
+    aggregate_statop = "avg"
+    entity_statop = "avg"
+    fill_gaps = "last_available_value"
+  }
+
+  sec_grp = "default_itsi_security_group"
+  source_itsi_da = "itsi"
+}
+```
+
+<table>
+<tr>
+<td>
+
+```terraform 
+  alert_period = "5"
+  search_alert_earliest = "60"
+  alert_lag = "60"
+  is_entity_breakdown = false
+  entity_breakdown_id_fields = ""
+  is_service_entity_filter = true
+  entity_id_fields = "host"
+```
+</td>
+<td>  
+<img src=https://user-images.githubusercontent.com/10566979/172702322-0128a8f8-8a1f-4890-9af0-77f12f94359e.png></img>
+
+</td>
+</tr>
+</table>
+
+```terraform
+resource "itsi_kpi_base_search" "guide_kpi_base_search_non_success_job_count" {
+  title = "ITSI GUIDE: Non-success Job Count"
+  alert_period = "1"
+  search_alert_earliest = "30"
+  alert_lag = "120"
+  is_entity_breakdown = true
+  entity_breakdown_id_fields = "app"
+  is_service_entity_filter = true
+  entity_id_fields = "host"
+  base_search =  <<EOT
+      index=_internal sourcetype=scheduler status!=success
+      | bin span=5m _time
+      | eval failed=if((status="delegated_remote_completion" AND success=0) OR status="delegated_remote_error", 1, 0)
+      | eval skipped=if(status="skipped", 1, 0)
+      | search host=*itsi*
+      | stats sum(failed) as failed_count, sum(skipped) as skipped_count by _time, host, app
+    EOT
+  description = "Non-success Job Count"
+  entity_breakdown_id_fields = "app"
+  entity_id_fields = "host"
+  is_entity_breakdown = true
+  is_service_entity_filter = true
+  metrics {
+    title = "Failed Job Count"
+    threshold_field = "failed_count"
+    unit = "-"
+    aggregate_statop = "median"
+    entity_statop = "sum"
+    fill_gaps = "null_value"
+  }
+  metrics {
+    title = "Skipped Job Count"
+    threshold_field = "skipped_count"
+    unit = "-"
+    aggregate_statop = "median"
+    entity_statop = "sum"
+    fill_gaps = "null_value"
+  }
+
+  sec_grp = "default_itsi_security_group"
+  source_itsi_da = "itsi"
+}
+```
+<table>
+<tr>
+<td>
+
+```terraform 
+  alert_period = "1"
+  search_alert_earliest = "30"
+  alert_lag = "120"
+  is_entity_breakdown = true
+  entity_breakdown_id_fields = "app"
+  is_service_entity_filter = true
+  entity_id_fields = "host"
+```
+</td>
+<td>  
+<img src=https://user-images.githubusercontent.com/10566979/172702182-d2153757-a692-475e-8f10-6c2af072bd76.png></img>
+</td>
+</tr>
+</table>
+
+### Kpi Threshold Templates
+
+```terraform
+resource "itsi_kpi_threshold_template" "guide_static_sample" {
+  title                                 = "Guide: Static time-variate sample"
+  description                           = "static"
+  adaptive_thresholds_is_enabled        = false
+  adaptive_thresholding_training_window = "-7d"
+  time_variate_thresholds               = true
+  sec_grp                               = "default_itsi_security_group"
+
+  time_variate_thresholds_specification {
+
+    policies {
+      policy_name = "default_policy"
+      title       = "Default"
+      policy_type = "static"
+      aggregate_thresholds {
+        render_boundary_min = -4
+        render_boundary_max = 4
+        threshold_levels {
+          severity_label  = "high"
+          threshold_value = 90
+        }
+        threshold_levels {
+          severity_label  = "medium"
+          threshold_value = 70
+        }
+        threshold_levels {
+          severity_label  = "low"
+          threshold_value = 50
+        }
+      }
+
+      entity_thresholds {
+        render_boundary_max = 100
+        render_boundary_min = 0
+      }
+    }
+
+    policies {
+      policy_name = "friday_evening"
+      title       = "Fri: 18:00 (+3 hours)  (UTC-00:00)"
+      time_blocks {
+        cron = "0 18 * * 4"
+        interval = 180
+      }
+      policy_type = "static"
+      aggregate_thresholds {
+        render_boundary_min = 0
+        render_boundary_max = 77
+        threshold_levels {
+          severity_label  = "high"
+          threshold_value = 70
+        }
+        threshold_levels {
+          severity_label  = "medium"
+          threshold_value = 50
+        }
+        threshold_levels {
+          severity_label  = "low"
+          threshold_value = 30
+        }
+      }
+
+      entity_thresholds {
+        render_boundary_max = 100
+        render_boundary_min = 0
+      }
+    }
+  }
+}
+```
+
+![guide_static_threshold_template](https://user-images.githubusercontent.com/10566979/172671887-ae1d8539-4b12-4809-bf36-8ebfcc05db7c.png)
+
+```terraform
+resource "itsi_kpi_threshold_template" "guide_stdev_sample" {
+  title                                 = "Guide: Adaptive stdev sample"
+  description                           = "static"
+  adaptive_thresholds_is_enabled        = true
+  adaptive_thresholding_training_window = "-7d"
+  time_variate_thresholds               = true
+  sec_grp                               = "default_itsi_security_group"
+
+  time_variate_thresholds_specification {
+
+    policies {
+      policy_name = "default_policy"
+      title       = "Default"
+      policy_type = "stdev"
+      aggregate_thresholds {
+        render_boundary_min = -4
+        render_boundary_max = 4
+        threshold_levels {
+          severity_label  = "high"
+          threshold_value = 1.75
+          dynamic_param = 1.75
+        }
+        threshold_levels {
+          severity_label  = "medium"
+          threshold_value = 1.25
+          dynamic_param = 1.25
+        }
+        threshold_levels {
+          severity_label  = "low"
+          threshold_value = 0.75
+          dynamic_param = 0.75
+        }
+      }
+
+      entity_thresholds {
+        render_boundary_max = 100
+        render_boundary_min = 0
+      }
+    }
+
+    policies {
+      policy_name = "friday_evening"
+      title       = "Fri: 18:00 (+3 hours)  (UTC-00:00)"
+      time_blocks {
+        cron = "0 18 * * 4"
+        interval = 180
+      }
+      policy_type = "static"
+      aggregate_thresholds {
+        render_boundary_min = 0
+        render_boundary_max = 77
+        threshold_levels {
+          severity_label  = "high"
+          threshold_value = 1.25
+          dynamic_param = 1.25
+        }
+        threshold_levels {
+          severity_label  = "medium"
+          threshold_value = 0.75
+          dynamic_param = 0.75
+        }
+        threshold_levels {
+          severity_label  = "low"
+          threshold_value = 0.5
+          dynamic_param = 0.5
+        }
+      }
+
+      entity_thresholds {
+        render_boundary_max = 100
+        render_boundary_min = 0
+      }
+    }
+  }
+}
+```
+![guide_adaptive_threshold_template](https://user-images.githubusercontent.com/10566979/172674129-d195dbbc-13a0-41a4-8f6a-21ed5a8c8da7.png)
+
+
+```diff
+-resource "itsi_kpi_threshold_template" "guide_static_sample" {
+-  title                                 = "Guide: Static time-variate sample"
+-  description                           = "static"
+-  adaptive_thresholds_is_enabled        = false
++
++
++resource "itsi_kpi_threshold_template" "guide_stdev_sample" {
++  title                                 = "Guide: Adaptive stdev sample"
++  description                           = "adaptive"
++  adaptive_thresholds_is_enabled        = true
+   adaptive_thresholding_training_window = "-7d"
+   time_variate_thresholds               = true
+   sec_grp                               = "default_itsi_security_group"
+@@ -11,21 +13,24 @@
+     policies {
+       policy_name = "default_policy"
+       title       = "Default"
+-      policy_type = "static"
++      policy_type = "stdev"
+       aggregate_thresholds {
+         render_boundary_min = -4
+         render_boundary_max = 4
+         threshold_levels {
+           severity_label  = "high"
+-          threshold_value = 90
++          threshold_value = 1.75
++          dynamic_param = 1.75
+         }
+         threshold_levels {
+           severity_label  = "medium"
+-          threshold_value = 70
++          threshold_value = 1.25
++          dynamic_param = 1.25
+         }
+         threshold_levels {
+           severity_label  = "low"
+-          threshold_value = 50
++          threshold_value = 0.75
++          dynamic_param = 0.75
+         }
+       }
+ 
+@@ -42,21 +47,24 @@
+         cron = "0 18 * * 4"
+         interval = 180
+       }
+-      policy_type = "static"
++      policy_type = "stdev"
+       aggregate_thresholds {
+         render_boundary_min = 0
+         render_boundary_max = 77
+         threshold_levels {
+           severity_label  = "high"
+-          threshold_value = 70
++          threshold_value = 1.25
++          dynamic_param = 1.25
+         }
+         threshold_levels {
+           severity_label  = "medium"
+-          threshold_value = 50
++          threshold_value = 0.75
++          dynamic_param = 0.75
+         }
+         threshold_levels {
+           severity_label  = "low"
+-          threshold_value = 30
++          threshold_value = 0.5
++          dynamic_param = 0.5
+         }
+       }
+
+
+```
+
+
+### Services
+```terraform
+resource "itsi_service" "guide_service_leaf" {
+  for_each = itsi_entity.guide_itsi_entities
+  title          = each.value.title
+  enabled = true
+  entity_rules {
+    rule {
+      field = "host"
+      field_type = "alias"
+      rule_type  = "matches"
+      value      = each.value.title
+    }
+    rule {
+      field = "entityType"
+      field_type = "info"
+      rule_type  = "matches"
+      value      = data.itsi_entity_type.guide_itsi_host.title
+    }
+  }
+  kpi {
+    title              = "Avg Success Status Job Runtime"
+    base_search_id     = itsi_kpi_base_search.guide_kpi_base_search_success_job_runtime.id
+    base_search_metric = "Avg Job Runtime"
+    custom_threshold {
+      aggregate_thresholds {
+        render_boundary_max = 100
+        render_boundary_min = 0
+        threshold_levels {
+          severity_label  = "medium"
+          threshold_value = 75
+        }
+        threshold_levels {
+          severity_label  = "high"
+          threshold_value = 88
+        }
+        threshold_levels {
+          severity_label  = "low"
+          threshold_value = 50
+        }
+      }
+      entity_thresholds {
+        render_boundary_max = 100
+        render_boundary_min = 0
+      }
+    }
+    search_type           = "shared_base"
+    threshold_template_id = ""
+    type                  = "kpis_primary"
+    urgency               = 5
+  }
+  kpi {
+    title              = "Skipped Job Count"
+    base_search_id     = itsi_kpi_base_search.guide_kpi_base_search_non_success_job_count.id
+    base_search_metric = "Skipped Job Count"
+    threshold_template_id = itsi_kpi_threshold_template.guide_static_sample.id
+  }
+  kpi {
+    title              = "Failed Job Count"
+    base_search_id     = itsi_kpi_base_search.guide_kpi_base_search_non_success_job_count.id
+    base_search_metric = "Failed Job Count"
+    threshold_template_id = itsi_kpi_threshold_template.guide_stdev_sample.id
+  }
+  security_group = "default_itsi_security_group"
+}
+```
+
+<table>
+<tr>
+<td>
+
+```terraform 
+  entity_rules {
+    rule {
+      field = "host"
+      field_type = "alias"
+      rule_type  = "matches"
+      value      = each.value.title
+    }
+    rule {
+      field = "entityType"
+      field_type = "info"
+      rule_type  = "matches"
+      value      = data.itsi_entity_type.guide_itsi_host.title
+    }
+  }
+```
+</td>
+<td>  
+<img src=https://user-images.githubusercontent.com/10566979/172697021-5289f0ec-5931-4812-b14b-54bb87c7792c.png></img>
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td>
+
+```terraform
+aggregate_thresholds {
+  render_boundary_max = 100
+  render_boundary_min = 0
+  threshold_levels {
+    severity_label  = "high"
+    threshold_value = 88
+  }
+  threshold_levels {
+    severity_label  = "medium"
+    threshold_value = 75
+  }
+  threshold_levels {
+    severity_label  = "low"
+    threshold_value = 50
+  }
+}
+```
+
+</td>
+<td>  
+<img src=https://user-images.githubusercontent.com/10566979/172698848-8c08af0c-b7c9-499b-a348-2a38ea550157.png></img>
+</td>
+</tr>
+</table>
+
+
+### Declaring Service's Hierarchy
+```terraform
+resource "itsi_service" "guide_service_root" {
+  title = "GUIDE: ITSI Job Metrics"
+  enabled = true
+  dynamic "service_depends_on" {
+    for_each = itsi_service.guide_service_leaf
+    content {
+      service = service_depends_on.value.id
+      kpis    = [ service_depends_on.value.shkpi_id ]
+    }
+  }
+}
+```
+<table>
+<tr>
+<td>
+
+```json
+"service_depends_on": [
+  {
+    "kpis": ["SHKPI-450dd3c7-cf02-425b-9328-43ceeac9771e"],
+    "service": "450dd3c7-cf02-425b-9328-43ceeac9771e"
+  },
+  {
+    "kpis": ["SHKPI-5c553737-810f-4051-8e13-2441b6727458"],
+    "service": "5c553737-810f-4051-8e13-2441b6727458"
+  },
+  {
+    "kpis": ["SHKPI-c73a1212-c2ba-4d4f-a666-ca951f15ef18"],
+    "service": "c73a1212-c2ba-4d4f-a666-ca951f15ef18"
+  },
+  {
+    "kpis": ["SHKPI-ef0b5f07-82d1-4ce9-b3d9-2fd28e1f414d"],
+    "service": "ef0b5f07-82d1-4ce9-b3d9-2fd28e1f414d"
+  },
+  {
+    "kpis": ["SHKPI-fff7e390-25a6-44cf-9512-366208420624"],
+    "service": "fff7e390-25a6-44cf-9512-366208420624"
+  }
+]
+
+```
+</td>
+<td>  
+<img src=https://user-images.githubusercontent.com/10566979/172704183-c1904ff9-adcd-4fb8-81e1-1e51d9c8fd25.png></img>
+</td>
+</tr>
+</table>
+
+![guide_service_tree](https://user-images.githubusercontent.com/10566979/172705586-fa2d4853-6040-44ef-8ba7-8e1d1a4713bd.png)
+
+
+## Lookup Usage
+```terraform
+terraform {
+  required_providers {
+    itsi = {
+      source  = "tivo/splunk-itsi"
+      version = "0.8.4"
+    }
+    splunk = {
+      source  = "splunk/splunk"
+    }
+  }
+}
+```
+<table>
+<tr>
+<td>
+
+```terraform
+provider "splunk" {
+  username     = changeme
+  password     = changeme
+  url          = changeme
+  #insecure_skip_verify = true
+}
+```
+
+</td>
+<td>  
+
+```terraform
+provider "splunk" {
+  url = changeme
+  auth_token = changeme
+}
+```
+
+</td>
+</tr>
+</table>
+
+```terraform
+resource "itsi_splunk_collection" "guide_test_metadata" {
+  name = "GUIDE_TEST_METADATA"
+}
+
+resource "splunk_configs_conf" "guide_test_metadata" {
+  name = "transforms/${itsi_splunk_collection.guide_test_metadata.name}"
+  variables = {
+    "collection" : itsi_splunk_collection.guide_test_metadata.name
+    "external_type" : "kvstore"
+    "fields_list": "service_title,service_id,service_hs,service_kpi"
+  }
+
+  acl {
+    app   = "itsi"
+    owner = "nobody"
+    read  = ["*"]
+    write = ["admin", "power"]
+    sharing = "global"
+  }
+}
+```
+
+![guide_lookup_definition_](https://user-images.githubusercontent.com/10566979/172709746-9245f8db-85f6-4912-bbd6-12f288837676.png)
+
+
+
+```terraform
+locals {
+  test_metadata = {
+    for service in itsi_service.guide_service_leaf: service["title"] =>
+      {
+        service_title: service["title"]
+        service_id: service["id"]
+        service_hs: service["shkpi_id"]
+        service_kpi: join(",", [for kpi in service["kpi"]: kpi["title"]])
+      }
+  }
+}
+```
+
+```terraform
+resource "itsi_splunk_collection_entry" "service_attr" {
+  for_each = local.test_metadata
+  collection_name = itsi_splunk_collection.guide_test_metadata.name
+  key  = each.key
+  data = each.value
+}
+```
+![guide_lookup_data](https://user-images.githubusercontent.com/10566979/172709724-30904c9f-f2dd-496c-b827-6929a38d3a4d.png)
+
+
+
+
+
+
