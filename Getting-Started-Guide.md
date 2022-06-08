@@ -1,3 +1,15 @@
+## Table of Contents:
+- [Overview](#overview)
+- [Install The Splunk ITSI Plugin](#install-the-splunk-itsi-plugin)
+- [Creating The First Tree](#creating-the-first-tree)
+  * [Splunk Search](#splunk-search)
+  * [Entities](#entities)
+  * [Kpi Base Searches](#kpi-base-searches)
+  * [Kpi Threshold Templates](#kpi-threshold-templates)
+  * [Services](#services)
+  * [Declaring Service's Hierarchy](#declaring-service-s-hierarchy)
+- [Lookup Usage](#lookup-usage)
+
 ## Overview
 ## Install The Splunk ITSI Plugin
 ```terraform
