@@ -57,6 +57,14 @@ provider "itsi" {
 
 ### Splunk Search
 
+[The Splunk search data source](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/data-sources/splunk_search) reflects the Splunk search job instance. This data source allows retrieving data in various ways:
+- specifying several searches in one resource returns concatenated data, which could be useful for keeping queries simple and deterministic;
+- use `join_fields` for the array of fields to perform a full join on them.
+The data is returned as a list of maps, where keys are field names and values - field values. Combined with terraform expressions possibilities usage of itsi_splunk_search provides a powerful mechanism to create dynamic configurations.
+
+For building the tree let's create a search data source, that brings all required data for entities. The Splunk UI analogue for this operation - would be importing entities from search.
+
+Let leaves of the tree hierarchy represent the host. The first search, specified in the schema below will bring the entity title & type, and the second one will bring additional info field about each server role: 
 
 ```terraform
 data "itsi_splunk_search" "guide_itsi_entity_search" {
@@ -84,11 +92,15 @@ data "itsi_splunk_search" "guide_itsi_entity_search" {
   join_fields = ["host"]
 }
 ```
+
+To output search results add:  
+
 ```terraform
 output "splunk_search_data" {
   value = data.itsi_splunk_search.guide_itsi_entity_search.results
 }
 ```
+As `join_fields = ["host"]` was used - `server_roles` info field was joined with all hosts the second search obtained info about:
 
 <pre><code>
 Outputs:
@@ -116,14 +128,15 @@ splunk_search_data = tolist([
   }),
 ])
 </code></pre>
+
 ### Entities
+[The entity data resource](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/entity) represents the ITSI entity object. The below example shows how to create an entity using Splunk search defined in [the previous section](https://github.com/TiVo/terraform-provider-splunk-itsi/wiki/Getting-Started-Guide#splunk-search):
 
 ```terraform
 data "itsi_entity_type" "guide_itsi_host" {
   title = "guide_itsi_host"
 }
-```
-```terraform
+
 resource "itsi_entity" "guide_itsi_entities" {
   for_each = { for entity in data.itsi_splunk_search.guide_itsi_entity_search.results:  entity["host"] => entity }
 
@@ -141,9 +154,16 @@ resource "itsi_entity" "guide_itsi_entities" {
   entity_type_ids = [ data.itsi_entity_type.guide_itsi_host.id]
 
 ```
+The entity type association is performed via declaring [the enity type data source](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/data-sources/entity_type) and linking it: `entity_type_ids = [ data.itsi_entity_type.guide_itsi_host.id]`. In case of your entities require a new entity type, this entity type should be created in UI: Configuration > Entity Management > Entity Types > Create Entity Type. 
+
+Previously, the search, that enriched entity with `server_roles` info file, didn't cover all hosts. This is the reason this field's fallback value is 'unknown':`"serverRoles" = try(each.value["server_roles"], "unknown")`. After terraform apply command is done, we can verify entities in UI:
+ 
 ![guide_entities_list](https://user-images.githubusercontent.com/10566979/172616295-b30f3d67-f1ec-417e-a2bc-67444a80e315.png)
 
-### Kpi Base Searches
+### KPI Base Searches
+[The KPI base search data resource](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/kpi_base_search) provides an ability to manage a search definition across multiple KPIs in ITSI. 
+
+The below example demonstrates KPI base search, that monitors average duration of the success jobs that were ran by host:
 
 ```terraform
 resource "itsi_kpi_base_search" "guide_kpi_base_search_success_job_runtime" {
@@ -176,6 +196,8 @@ resource "itsi_kpi_base_search" "guide_kpi_base_search_success_job_runtime" {
 }
 ```
 
+The schema of the KPI base search maps intuitively to the ITSI UI web form, but there are some fields I would like to pay your attention to.  The following table is a map of corresponding UI fields: specify `alert_period = "5"` to schedule KPI base search for every 5 minutes, `search_alert_earliest = "60"` to select a 60-sec calculation window, etc. 
+
 <table>
 <tr>
 <td>
@@ -196,6 +218,8 @@ resource "itsi_kpi_base_search" "guide_kpi_base_search_success_job_runtime" {
 </td>
 </tr>
 </table>
+
+Let's specify an additional KPI base search, that counts skipped or failed jobs, that are run by the host. This KPI base search has several metrics, which are breakdown with pseudo-entities corresponding to `app` names.
 
 ```terraform
 resource "itsi_kpi_base_search" "guide_kpi_base_search_non_success_job_count" {
@@ -241,9 +265,12 @@ resource "itsi_kpi_base_search" "guide_kpi_base_search_non_success_job_count" {
   source_itsi_da = "itsi"
 }
 ```
+To specify that search results should be split by an entity: define `is_entity_breakdown = true`, where the entity filter field is   `entity_id_fields = "host"`.
+
 <table>
 <tr>
 <td>
+
 
 ```terraform 
   alert_period = "1"
