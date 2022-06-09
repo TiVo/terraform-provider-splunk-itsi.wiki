@@ -11,7 +11,7 @@
 - [Lookup Usage](#lookup-usage)
 
 ## Overview
-The main goal of this document is to introduce the main possibilities of the Splunk ITSI provider. The [Creating The First Tree Section](https://github.com/TiVo/terraform-provider-splunk-itsi/wiki/Getting-Started-Guide#overview) describes constructing a service tree from scratch, but it is assumed that the reader is already familiar with the basics of the ITSI Splunk and terraform.
+The main goal of this document is to introduce the main possibilities of the Splunk ITSI provider. The [Creating The First Tree Section](https://github.com/TiVo/terraform-provider-splunk-itsi/wiki/Getting-Started-Guide#overview) describes constructing a service tree from scratch, but it is assumed that the reader is already familiar with the basics of the ITSI Splunk and Terraform.
 ## Install The Splunk ITSI Plugin
 To load a provider from the hashicorp registry add following lines to your provider's configuration file:
 ```terraform
@@ -432,7 +432,6 @@ An adaptive (ex: standard deviation) KPI threshold template could be defined wit
        policy_name = "friday_evening"
        title       = "Fri: 18:00 (+3 hours)  (UTC-00:00)"
        time_blocks {
-         cron = "0 18 * * 4"
          cron = "0 18 * * 4"
          interval = 180
        }
