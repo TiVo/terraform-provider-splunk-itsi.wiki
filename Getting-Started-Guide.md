@@ -289,7 +289,11 @@ To specify that search results should be split by an entity: define `is_entity_b
 </table>
 
 ### Kpi Threshold Templates
+The Splunk ITSI provider offers[ data source](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/data-sources/kpi_threshold_template) and [resource data](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/kpi_threshold_template) approaches to work with threshold templates. The data source approach could be useful with the remote terraform state file or if your infrastructure already has a bunch of legacy threshold templates you don't see the reason to import & manage through terraform.
 
+The provider supports time-variate or adaptive thresholds only via the KPI threshold template, so this guide will cover them as an example. In order to avoid huge configurations, let's assume that these are templates that are more strict & tight only on Friday evening, to warn with notable things are going to break in advance before weekends started :). In this way, only one Fri: 18:00 (+3 hours) time policy is required for declaring.
+
+Below example shows time-variate static KPI threshold template, with one time policy:
 ```terraform
 resource "itsi_kpi_threshold_template" "guide_static_sample" {
   title                                 = "Guide: Static time-variate sample"
@@ -361,88 +365,10 @@ resource "itsi_kpi_threshold_template" "guide_static_sample" {
   }
 }
 ```
-
+We could verify that the applied result looks as expected with the UI KPI Threshold template viewer:
 ![guide_static_threshold_template](https://user-images.githubusercontent.com/10566979/172671887-ae1d8539-4b12-4809-bf36-8ebfcc05db7c.png)
 
-```terraform
-resource "itsi_kpi_threshold_template" "guide_stdev_sample" {
-  title                                 = "Guide: Adaptive stdev sample"
-  description                           = "static"
-  adaptive_thresholds_is_enabled        = true
-  adaptive_thresholding_training_window = "-7d"
-  time_variate_thresholds               = true
-  sec_grp                               = "default_itsi_security_group"
-
-  time_variate_thresholds_specification {
-
-    policies {
-      policy_name = "default_policy"
-      title       = "Default"
-      policy_type = "stdev"
-      aggregate_thresholds {
-        render_boundary_min = -4
-        render_boundary_max = 4
-        threshold_levels {
-          severity_label  = "high"
-          threshold_value = 1.75
-          dynamic_param = 1.75
-        }
-        threshold_levels {
-          severity_label  = "medium"
-          threshold_value = 1.25
-          dynamic_param = 1.25
-        }
-        threshold_levels {
-          severity_label  = "low"
-          threshold_value = 0.75
-          dynamic_param = 0.75
-        }
-      }
-
-      entity_thresholds {
-        render_boundary_max = 100
-        render_boundary_min = 0
-      }
-    }
-
-    policies {
-      policy_name = "friday_evening"
-      title       = "Fri: 18:00 (+3 hours)  (UTC-00:00)"
-      time_blocks {
-        cron = "0 18 * * 4"
-        interval = 180
-      }
-      policy_type = "static"
-      aggregate_thresholds {
-        render_boundary_min = 0
-        render_boundary_max = 77
-        threshold_levels {
-          severity_label  = "high"
-          threshold_value = 1.25
-          dynamic_param = 1.25
-        }
-        threshold_levels {
-          severity_label  = "medium"
-          threshold_value = 0.75
-          dynamic_param = 0.75
-        }
-        threshold_levels {
-          severity_label  = "low"
-          threshold_value = 0.5
-          dynamic_param = 0.5
-        }
-      }
-
-      entity_thresholds {
-        render_boundary_max = 100
-        render_boundary_min = 0
-      }
-    }
-  }
-}
-```
-![guide_adaptive_threshold_template](https://user-images.githubusercontent.com/10566979/172674129-d195dbbc-13a0-41a4-8f6a-21ed5a8c8da7.png)
-
+To define adaptive (ex: standard deviation) KPI threshold template following fields required to be changed:
 
 ```diff
 -resource "itsi_kpi_threshold_template" "guide_static_sample" {
@@ -458,7 +384,9 @@ resource "itsi_kpi_threshold_template" "guide_stdev_sample" {
    adaptive_thresholding_training_window = "-7d"
    time_variate_thresholds               = true
    sec_grp                               = "default_itsi_security_group"
-@@ -11,21 +13,24 @@
+
+   time_variate_thresholds_specification {
+
      policies {
        policy_name = "default_policy"
        title       = "Default"
@@ -486,8 +414,17 @@ resource "itsi_kpi_threshold_template" "guide_stdev_sample" {
 +          dynamic_param = 0.75
          }
        }
- 
-@@ -42,21 +47,24 @@
+       entity_thresholds {
+         render_boundary_max = 100
+         render_boundary_min = 0
+       }
+     }
+
+     policies {
+       policy_name = "friday_evening"
+       title       = "Fri: 18:00 (+3 hours)  (UTC-00:00)"
+       time_blocks {
+         cron = "0 18 * * 4"
          cron = "0 18 * * 4"
          interval = 180
        }
