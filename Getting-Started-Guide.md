@@ -224,7 +224,7 @@ The schema of the KPI base search maps intuitively to the ITSI UI web form, but 
 </tr>
 </table>
 
-Let's specify an additional KPI base search, that counts skipped or failed jobs, that are run by the host. This KPI base search has several metrics, which are breakdown with pseudo-entities corresponding to `app` names.
+Let's specify an additional KPI base search, that counts skipped or failed jobs, that are run by the host. This KPI base search has several metrics, which are split by pseudo-entities corresponding to `app` names.
 
 ```terraform
 resource "itsi_kpi_base_search" "guide_kpi_base_search_non_success_job_count" {
@@ -294,11 +294,14 @@ To specify that search results should be split by an entity: define `is_entity_b
 </table>
 
 ### Kpi Threshold Templates
-The Splunk ITSI provider offers[ data source](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/data-sources/kpi_threshold_template) and [resource data](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/kpi_threshold_template) approaches to work with threshold templates. The data source approach could be useful with the remote Terraform state file or if your infrastructure already has a bunch of legacy threshold templates you don't see the reason to import & manage through terraform.
+The Splunk ITSI provider offers[ data source](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/data-sources/kpi_threshold_template) and [resource data](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/kpi_threshold_template) approaches to work with threshold templates. The data source approach could be useful if your infrastructure already has a bunch of legacy threshold templates and you don't see a reason to import & manage them through Terraform. 
 
-The provider supports time-variate or adaptive thresholds only via the KPI threshold template, so this guide will cover them as an example. In order to avoid huge configurations, let's assume that these are templates that are more strict & tight only on Friday evening, to warn with notable things are going to break in advance before weekends started :). In this way, only one Fri: 18:00 (+3 hours) time policy is required for declaring.
+The provider supports time-variate or adaptive thresholds only via the KPI threshold template, so this guide will cover them as an example.
 
-Below example shows time-variate static KPI threshold template, with one time policy:
+In order to avoid huge configurations, let's assume that there are templates that are more strict & tight only on Friday evening, to warn with a notable event, that things are going to break in advance before weekends started :). In this way, only one `Fri: 18:00 (+3 hours)` time policy is required for declaring.
+
+The example below shows time-variate static KPI threshold template, with one time policy:
+
 ```terraform
 resource "itsi_kpi_threshold_template" "guide_static_sample" {
   title                                 = "Guide: Static time-variate sample"
@@ -373,7 +376,7 @@ resource "itsi_kpi_threshold_template" "guide_static_sample" {
 We could verify that the applied result looks as expected with the UI KPI Threshold template viewer:
 ![guide_static_threshold_template](https://user-images.githubusercontent.com/10566979/172671887-ae1d8539-4b12-4809-bf36-8ebfcc05db7c.png)
 
-To define adaptive (ex: standard deviation) KPI threshold template following fields required to be changed:
+An adaptive (ex: standard deviation) KPI threshold template could be defined with:
 
 ```diff
 -resource "itsi_kpi_threshold_template" "guide_static_sample" {
@@ -462,7 +465,7 @@ To define adaptive (ex: standard deviation) KPI threshold template following fie
 
 
 ### Services
-[The Service data resource ](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/service)corresponds to the ITSI service object. The below example creates services per each entity defined in [Entities section](https://github.com/TiVo/terraform-provider-splunk-itsi/wiki/Getting-Started-Guide#entities). The declared KPIs are linked to the KPI base searches created in [KPI base searches section](https://github.com/TiVo/terraform-provider-splunk-itsi/wiki/Getting-Started-Guide#kpi-base-searches). KPI is tied to the base search via `base_search_id     = itsi_kpi_base_search.guide_kpi_base_search_success_job_runtime.id` and the metric is associated via title: `base_search_metric = "Avg Job Runtime"`. The ITSI Splunk providers validate the metric for typos in the title, so if the metric doesn't exist per the current base search the error message will be displayed.
+[The Service data resource ](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/service)corresponds to the ITSI service object. The below example creates services per each entity defined in [Entities section](https://github.com/TiVo/terraform-provider-splunk-itsi/wiki/Getting-Started-Guide#entities). The declared KPIs are linked to the KPI base searches created in [KPI base searches section](https://github.com/TiVo/terraform-provider-splunk-itsi/wiki/Getting-Started-Guide#kpi-base-searches). KPI is tied to the base search via `base_search_id     = itsi_kpi_base_search.guide_kpi_base_search_success_job_runtime.id` and the metric that is associated via title: `base_search_metric = "Avg Job Runtime"`. The ITSI Splunk providers validate the metric for typos in the title, so if the metric doesn't exist per the current base search the error message will be displayed.
 ```terraform
 resource "itsi_service" "guide_service_leaf" {
   for_each = itsi_entity.guide_itsi_entities
@@ -650,7 +653,7 @@ Service hierarchy & entity filtering rules could be verified in the ITSI Service
 
 
 ## Lookup Usage
-The ITSI Splunk provider combined with [the Splunk provider](https://registry.terraform.io/providers/splunk/splunk/1.4.13) offers a solution to manage lookups through the terraform.
+The ITSI Splunk provider combined with [the Splunk provider](https://registry.terraform.io/providers/splunk/splunk/1.4.13) offers a solution to manage lookups through terraform.
 
 Exend your configuration file with the Splunk provider:
 ```terraform
