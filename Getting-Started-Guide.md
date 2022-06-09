@@ -12,16 +12,20 @@
 
 ## Overview
 ## Install The Splunk ITSI Plugin
+To load provider from hashicorp registry add following lines to your provider configuration file:
 ```terraform
 terraform {
   required_providers {
     itsi = {
       source  = "tivo/splunk-itsi"
+      ## required version
       version = "0.8.4"
     }
   }
 }
 ```
+The Splunk ITSI provider supports connection via user credentials or bearer-token:
+
 <table>
 <tr>
 <td>
@@ -289,7 +293,7 @@ To specify that search results should be split by an entity: define `is_entity_b
 </table>
 
 ### Kpi Threshold Templates
-The Splunk ITSI provider offers[ data source](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/data-sources/kpi_threshold_template) and [resource data](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/kpi_threshold_template) approaches to work with threshold templates. The data source approach could be useful with the remote terraform state file or if your infrastructure already has a bunch of legacy threshold templates you don't see the reason to import & manage through terraform.
+The Splunk ITSI provider offers[ data source](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/data-sources/kpi_threshold_template) and [resource data](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/kpi_threshold_template) approaches to work with threshold templates. The data source approach could be useful with the remote Terraform state file or if your infrastructure already has a bunch of legacy threshold templates you don't see the reason to import & manage through terraform.
 
 The provider supports time-variate or adaptive thresholds only via the KPI threshold template, so this guide will cover them as an example. In order to avoid huge configurations, let's assume that these are templates that are more strict & tight only on Friday evening, to warn with notable things are going to break in advance before weekends started :). In this way, only one Fri: 18:00 (+3 hours) time policy is required for declaring.
 
@@ -458,6 +462,7 @@ To define adaptive (ex: standard deviation) KPI threshold template following fie
 
 
 ### Services
+[The Service data resource ](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/service)corresponds to the ITSI service object. The provided below example creates services per each entity defined in [Entities section](https://github.com/TiVo/terraform-provider-splunk-itsi/wiki/Getting-Started-Guide#entities). The declared KPIs are linked to the KPI base searches created in [KPI base searches section](https://github.com/TiVo/terraform-provider-splunk-itsi/wiki/Getting-Started-Guide#kpi-base-searches). KPI is tied to the base search via `base_search_id     = itsi_kpi_base_search.guide_kpi_base_search_success_job_runtime.id` and the metric is associated via title: `base_search_metric = "Avg Job Runtime"`. The ITSI Splunk providers validate the metric for typos in the title, so if the metric doesn't exist per the current base search the error message will be displayed.
 ```terraform
 resource "itsi_service" "guide_service_leaf" {
   for_each = itsi_entity.guide_itsi_entities
@@ -523,26 +528,27 @@ resource "itsi_service" "guide_service_leaf" {
   security_group = "default_itsi_security_group"
 }
 ```
-
+The entity filtering is set up with `entity_rules` shema:
 <table>
 <tr>
 <td>
 
 ```terraform 
-  entity_rules {
-    rule {
-      field = "host"
-      field_type = "alias"
-      rule_type  = "matches"
-      value      = each.value.title
-    }
-    rule {
-      field = "entityType"
-      field_type = "info"
-      rule_type  = "matches"
-      value      = data.itsi_entity_type.guide_itsi_host.title
-    }
+entity_rules {
+  rule {
+    field = "host"
+    field_type = "alias"
+    rule_type  = "matches"
+    value      = each.value.title
   }
+  rule {
+    field = "entityType"
+    field_type = "info"
+    rule_type  = "matches"
+    value      = 
+     data.itsi_entity_type.guide_itsi_host.title
+  }
+}
 ```
 </td>
 <td>  
@@ -550,6 +556,8 @@ resource "itsi_service" "guide_service_leaf" {
 </td>
 </tr>
 </table>
+
+KPI thresholds are tied to KPI via `threshold_template_id = itsi_kpi_threshold_template.guide_static_sample.id`. In case static not time-variate threshold is fit for this KPI well, then the `custom_threshold` could be specified instead of the `threshold_template_id`.
 
 <table>
 <tr>
