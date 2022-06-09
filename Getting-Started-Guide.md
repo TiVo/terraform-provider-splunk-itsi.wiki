@@ -13,7 +13,7 @@
 ## Overview
 The main goal of this document is to introduce the main possibilities of the Splunk ITSI provider. The [Creating The First Tree Section](https://github.com/TiVo/terraform-provider-splunk-itsi/wiki/Getting-Started-Guide#overview) describes constructing a service tree from scratch, but it is assumed that the reader is already familiar with the basics of the ITSI Splunk and terraform.
 ## Install The Splunk ITSI Plugin
-To load provider from hashicorp registry add following lines to your provider configuration file:
+To load a provider from the hashicorp registry add following lines to your provider's configuration file:
 ```terraform
 terraform {
   required_providers {
@@ -25,7 +25,7 @@ terraform {
   }
 }
 ```
-The Splunk ITSI provider supports connection via user credentials or bearer-token:
+The Splunk ITSI provider supports connections via user credentials or a bearer-token:
 
 <table>
 <tr>
@@ -749,7 +749,7 @@ resource "itsi_splunk_collection_entry" "service_attr" {
 }
 ```
 
-After apply command is performed, input lookup data could be verified with search:
+After the apply command is performed, input lookup data could be verified with the search:
 ![guide_lookup_data](https://user-images.githubusercontent.com/10566979/172709724-30904c9f-f2dd-496c-b827-6929a38d3a4d.png)
 
 
