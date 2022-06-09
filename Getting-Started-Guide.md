@@ -135,7 +135,7 @@ splunk_search_data = tolist([
 </code></pre>
 
 ### Entities
-[The entity data resource](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/entity) represents the ITSI entity object. The below example shows how to create an entity using Splunk search defined in [the previous section](https://github.com/TiVo/terraform-provider-splunk-itsi/wiki/Getting-Started-Guide#splunk-search):
+[The entity data resource](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/entity) represents the ITSI entity object. The below example shows how to create an entity using the Splunk search defined in [the previous section](https://github.com/TiVo/terraform-provider-splunk-itsi/wiki/Getting-Started-Guide#splunk-search):
 
 ```terraform
 data "itsi_entity_type" "guide_itsi_host" {
@@ -157,11 +157,11 @@ resource "itsi_entity" "guide_itsi_entities" {
   }
 
   entity_type_ids = [ data.itsi_entity_type.guide_itsi_host.id]
-
+}
 ```
-The entity type association is performed via declaring [the enity type data source](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/data-sources/entity_type) and linking it: `entity_type_ids = [ data.itsi_entity_type.guide_itsi_host.id]`. In case of your entities require a new entity type, this entity type should be created in UI: Configuration > Entity Management > Entity Types > Create Entity Type. 
+The entity type association is performed by declaring [the entity type data source](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/data-sources/entity_type) and linking it: `entity_type_ids = [ data.itsi_entity_type.guide_itsi_host.id]`. If your entities require a new entity type, this entity type should be created in UI: Configuration > Entity Management > Entity Types > Create Entity Type. There is not (currently) any support for creating Entity Types with the Splunk ITSI Terraform provider.
 
-Previously, the search, that enriched entity with `server_roles` info file, didn't cover all hosts. This is the reason this field's fallback value is 'unknown':`"serverRoles" = try(each.value["server_roles"], "unknown")`. After terraform apply command is done, we can verify entities in UI:
+Since the search that enriched each entity with `server_roles` info may not cover all hosts, this field's fallback value is 'unknown':`"serverRoles" = try(each.value["server_roles"], "unknown")`. After terraform apply command is done, we can verify entities in UI:
  
 ![guide_entities_list](https://user-images.githubusercontent.com/10566979/172616295-b30f3d67-f1ec-417e-a2bc-67444a80e315.png)
 
