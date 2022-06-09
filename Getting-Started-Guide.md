@@ -4,8 +4,8 @@
 - [Creating The First Tree](#creating-the-first-tree)
   * [Splunk Search](#splunk-search)
   * [Entities](#entities)
-  * [Kpi Base Searches](#kpi-base-searches)
-  * [Kpi Threshold Templates](#kpi-threshold-templates)
+  * [KPI Base Searches](#kpi-base-searches)
+  * [KPI Threshold Templates](#kpi-threshold-templates)
   * [Services](#services)
   * [Declaring Service's Hierarchy](#declaring-service-s-hierarchy)
 - [Lookup Usage](#lookup-usage)
@@ -295,7 +295,7 @@ To specify that search results should be split by the Splunk app as an entity: d
 </tr>
 </table>
 
-### Kpi Threshold Templates
+### KPI Threshold Templates
 The Splunk ITSI provider offers[ data source](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/data-sources/kpi_threshold_template) and [resource data](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/kpi_threshold_template) approaches to work with threshold templates. The data source approach could be useful if your infrastructure already has a bunch of legacy threshold templates and you don't see a reason to import & manage them through Terraform. 
 
 The provider supports time-variate or adaptive thresholds only via the KPI threshold template, so this guide will cover them as an example.
