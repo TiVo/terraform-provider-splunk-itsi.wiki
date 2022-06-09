@@ -62,14 +62,14 @@ provider "itsi" {
 
 ### Splunk Search
 
-[The Splunk search data source](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/data-sources/splunk_search) reflects the Splunk search job instance. This data source allows retrieving data in various ways:
-- specifying several searches in one resource returns concatenated data, which could be useful for keeping queries simple and deterministic;
-- use `join_fields` for the array of fields to perform a full join on them.
-The data is returned as a list of maps, where keys are field names and values - field values. Combined with terraform expressions possibilities usage of itsi_splunk_search provides a powerful mechanism to create dynamic configurations.
+[The Splunk search data source](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/data-sources/splunk_search) provides a method of getting Splunk search job results into Terraform. This data source allows retrieving data in various ways:
+- Specifying several searches in one resource returns concatenated data, which could be useful for keeping queries simple and deterministic;
+- Use `join_fields` for the array of fields to perform a full join on them.
+The data is returned as a list of maps, where keys are field names and values - field values. Combined with terraform expressions, the itsi_splunk_search data source provides a powerful mechanism to create dynamic configurations that are powered by data from Splunk itself.
 
-For building the tree let's create a search data source, that brings all required data for entities. The Splunk UI analogue for this operation - would be importing entities from search.
+For building a service tree, let's create a search data source that brings all of the data required for entities into Terraform. The Splunk UI analogue of this operation would be importing entities from a search.
 
-Let leaves of the tree hierarchy represent the host. The first search, specified in the schema below will bring the entity title & type, and the second one will bring additional info field about each server role: 
+In this example, let the service nodes that are leaves of the tree hierarchy each represent a host. The first search, specified in the schema below will bring the entity title and type; the second one will bring additional info field about each server's role: 
 
 ```terraform
 data "itsi_splunk_search" "guide_itsi_entity_search" {
