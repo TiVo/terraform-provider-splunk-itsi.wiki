@@ -11,7 +11,7 @@
 - [Lookup Usage](#lookup-usage)
 
 ## Overview
-The main goal of this document is to introduce the main possibilities made available by the Splunk ITSI provider. The [Creating The First Tree Section](https://github.com/TiVo/terraform-provider-splunk-itsi/wiki/Getting-Started-Guide#overview) describes the process of constructing a service tree from scratch, but it is assumed that the reader is already familiar with the basics of the Splunk, Splunk ITSI, and Terraform.
+The main goal of this document is to introduce the main possibilities made available by the Splunk ITSI Terraform provider. The [Creating The First Tree Section](https://github.com/TiVo/terraform-provider-splunk-itsi/wiki/Getting-Started-Guide#overview) describes the process of constructing a service tree from scratch, but it is assumed that the reader is already familiar with the basics of the Splunk, Splunk ITSI, and Terraform.
 ## Install The Splunk ITSI Plugin
 To load a provider from the hashicorp registry add following lines to your provider's configuration file:
 ```terraform
@@ -25,7 +25,7 @@ terraform {
   }
 }
 ```
-The Splunk ITSI provider supports connections via user credentials or a bearer-token:
+The Splunk ITSI Terraform provider supports connections via user credentials or a bearer-token:
 
 <table>
 <tr>
@@ -296,13 +296,13 @@ To specify that search results should be split by the Splunk app as an entity: d
 </table>
 
 ### KPI Threshold Templates
-The Splunk ITSI provider offers[ data source](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/data-sources/kpi_threshold_template) and [resource data](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/kpi_threshold_template) approaches to work with threshold templates. The data source approach could be useful if your infrastructure already has a bunch of legacy threshold templates and you don't see a reason to import & manage them through Terraform. 
+The Splunk ITSI Terraform provider offers[ data source](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/data-sources/kpi_threshold_template) and [resource data](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/kpi_threshold_template) approaches to work with threshold templates. The data source approach could be useful if your infrastructure already has a bunch of legacy threshold templates that you wish to leverage and when you do not want to import and manage the KPI Threshold Templates via Terraform. 
 
-The provider supports time-variate or adaptive thresholds only via the KPI threshold template, so this guide will cover them as an example.
+The provider supports time-variate or adaptive thresholds only, so this guide will cover them as an example.
 
-In order to avoid huge configurations, let's assume that there are templates that are more strict & tight only on Friday evening, to warn with a notable event, that things are going to break in advance before weekends started :). In this way, only one `Fri: 18:00 (+3 hours)` time policy is required for declaring.
+For the purposes of this example, let's assume a simple case.  In this case, our templates are more strict on Friday evening only, with the intention of producing notable events hinting that things might break in advance of the weekend starting. :) In this way, only one `Fri: 18:00 (+3 hours)` time policy is required for demonstration.
 
-The example below shows time-variate static KPI threshold template, with one time policy:
+The example below shows a time-variate static KPI Threshold Template, with one time policy:
 
 ```terraform
 resource "itsi_kpi_threshold_template" "guide_static_sample" {
@@ -375,10 +375,10 @@ resource "itsi_kpi_threshold_template" "guide_static_sample" {
   }
 }
 ```
-We could verify that the applied result looks as expected with the UI KPI Threshold template viewer:
+We can verify that the applied result looks as expected with the UI KPI Threshold Template viewer:
 ![guide_static_threshold_template](https://user-images.githubusercontent.com/10566979/172671887-ae1d8539-4b12-4809-bf36-8ebfcc05db7c.png)
 
-An adaptive (ex: standard deviation) KPI threshold template could be defined with:
+An adaptive (eg. standard deviation) KPI Threshold Template could be defined instead by making the following changes:
 
 ```diff
 -resource "itsi_kpi_threshold_template" "guide_static_sample" {
