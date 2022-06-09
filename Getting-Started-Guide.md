@@ -11,7 +11,7 @@
 - [Lookup Usage](#lookup-usage)
 
 ## Overview
-The main goal of this document is to introduce the main possibilities of the Splunk ITSI provider. The [Creating The First Tree Section](https://github.com/TiVo/terraform-provider-splunk-itsi/wiki/Getting-Started-Guide#overview) describes constructing a service tree from scratch, but it is assumed that the reader is already familiar with the basics of the ITSI Splunk and Terraform.
+The main goal of this document is to introduce the main possibilities made available by the Splunk ITSI provider. The [Creating The First Tree Section](https://github.com/TiVo/terraform-provider-splunk-itsi/wiki/Getting-Started-Guide#overview) describes the process of constructing a service tree from scratch, but it is assumed that the reader is already familiar with the basics of the Splunk, Splunk ITSI, and Terraform.
 ## Install The Splunk ITSI Plugin
 To load a provider from the hashicorp registry add following lines to your provider's configuration file:
 ```terraform
