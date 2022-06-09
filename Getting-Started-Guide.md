@@ -159,16 +159,16 @@ resource "itsi_entity" "guide_itsi_entities" {
   entity_type_ids = [ data.itsi_entity_type.guide_itsi_host.id]
 }
 ```
-The entity type association is performed by declaring [the entity type data source](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/data-sources/entity_type) and linking it: `entity_type_ids = [ data.itsi_entity_type.guide_itsi_host.id]`. If your entities require a new entity type, this entity type should be created in UI: Configuration > Entity Management > Entity Types > Create Entity Type. There is not (currently) any support for creating Entity Types with the Splunk ITSI Terraform provider.
+The entity type association is performed by declaring [the entity type data source](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/data-sources/entity_type) and linking it: `entity_type_ids = [ data.itsi_entity_type.guide_itsi_host.id]`. If your entities require a new entity type, this entity type should be created in UI: Configuration > Entity Management > Entity Types > Create Entity Type. There is not (currently) any support for creating entity types with the Splunk ITSI Terraform provider.
 
-Since the search that enriched each entity with `server_roles` info may not cover all hosts, this field's fallback value is 'unknown':`"serverRoles" = try(each.value["server_roles"], "unknown")`. After terraform apply command is done, we can verify entities in UI:
+Since the search that enriched each entity with `server_roles` info may not cover all hosts, this field is provided a fallback value of 'unknown':`"serverRoles" = try(each.value["server_roles"], "unknown")`. After terraform apply command is done, we can verify entities in UI:
  
 ![guide_entities_list](https://user-images.githubusercontent.com/10566979/172616295-b30f3d67-f1ec-417e-a2bc-67444a80e315.png)
 
 ### KPI Base Searches
-[The KPI base search data resource](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/kpi_base_search) provides an ability to manage a search definition across multiple KPIs in ITSI. 
+[The KPI base search data resource](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/kpi_base_search) provides the ability to manage a search definition across multiple KPIs in ITSI. 
 
-The below example demonstrates KPI base search, that monitors average duration of the success jobs that were ran by host:
+The example below demonstrates a KPI base search that monitors the average duration of the successful Splunk search jobs that were run by each host:
 
 ```terraform
 resource "itsi_kpi_base_search" "guide_kpi_base_search_success_job_runtime" {
@@ -201,7 +201,7 @@ resource "itsi_kpi_base_search" "guide_kpi_base_search_success_job_runtime" {
 }
 ```
 
-The schema of the KPI base search maps intuitively to the ITSI UI web form, but there are some fields I would like to pay your attention to.  The following table is a map of corresponding UI fields: specify `alert_period = "5"` to schedule KPI base search for every 5 minutes, `search_alert_earliest = "60"` to select a 60-sec calculation window, etc. 
+The schema of the KPI base search maps intuitively to the ITSI UI web form, but there are some fields worthy of specific mention.  The following table is a map of corresponding UI fields: specify `alert_period = "5"` to schedule KPI base search for every 5 minutes, `search_alert_earliest = "60"` to select a 60-sec calculation window, etc.
 
 <table>
 <tr>
@@ -224,7 +224,9 @@ The schema of the KPI base search maps intuitively to the ITSI UI web form, but 
 </tr>
 </table>
 
-Let's specify an additional KPI base search, that counts skipped or failed jobs, that are run by the host. This KPI base search has several metrics, which are split by pseudo-entities corresponding to `app` names.
+In this case, to specify that search results should be filtered by entity when presented within services: define `is_service_entity_filter = true`, where the entity filter field is `entity_id_fields = "host"`.
+
+Let's specify an additional KPI base search that counts skipped or failed Splunk search jobs that are run by each host. This KPI base search has several metrics which are split by pseudo-entities corresponding to the name of the Splunk `app` that contains each search.
 
 ```terraform
 resource "itsi_kpi_base_search" "guide_kpi_base_search_non_success_job_count" {
@@ -270,7 +272,7 @@ resource "itsi_kpi_base_search" "guide_kpi_base_search_non_success_job_count" {
   source_itsi_da = "itsi"
 }
 ```
-To specify that search results should be split by an entity: define `is_entity_breakdown = true`, where the entity filter field is   `entity_id_fields = "host"`.
+To specify that search results should be split by the Splunk app as an entity: define `is_entity_breakdown = true`, where the entity split by (breakdown) field is `entity_breakdown_id_fields = "app"`.
 
 <table>
 <tr>
