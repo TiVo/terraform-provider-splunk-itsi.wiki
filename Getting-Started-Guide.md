@@ -654,9 +654,9 @@ Service hierarchy and entity filtering rules can be verified in the ITSI Service
 
 
 ## Lookup Usage
-The ITSI Splunk provider combined with [the Splunk provider](https://registry.terraform.io/providers/splunk/splunk/1.4.13) offers a solution to manage lookups through terraform.
+The Splunk ITSI Terraform provider includes multiple resources to define and control Splunk KV Store collections. When combined with [the Splunk Terraform provider](https://registry.terraform.io/providers/splunk/splunk/1.4.13) and its ability to control Splunk lookup table objects, a complete solution to manage Splunk lookups through terraform is available.
 
-Exend your configuration file with the Splunk provider:
+Extend your configuration file with the Splunk Terraform provider:
 ```terraform
 terraform {
   required_providers {
@@ -698,7 +698,7 @@ provider "splunk" {
 </tr>
 </table>
 
-[The Splunk Collection resource ](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/splunk_collection) manages a KV store collection. The offered way to create lookup definition is to link the KV store collection resource to the transforms.conf resource served by the Splunk provider:
+[The Splunk Collection resource ](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/splunk_collection) manages Splunk KV Store collections. To use a collection within Splunk via the SPL `lookup` command, a lookup table definition is additionally required:
 
 ```terraform
 resource "itsi_splunk_collection" "guide_test_metadata" {
@@ -723,10 +723,10 @@ resource "splunk_configs_conf" "guide_test_metadata" {
 }
 
 ```
-After apply command is performed lookup definition should appeared:
+After a Terraform apply command, the lookup definition will appear:
 ![guide_lookup_definition_](https://user-images.githubusercontent.com/10566979/172709746-9245f8db-85f6-4912-bbd6-12f288837676.png)
 
-The example below creates some input for the lookup. Each entry should be a map with keys: `"service_title,service_id,service_hs,service_kpi"` as was defined in the transforms.conf.
+The example below creates some data to drive the creation of entries with a collection. Each entry should be a map with keys: `"service_title,service_id,service_hs,service_kpi"` as was defined in the lookup object above.
 
 ```terraform
 locals {
@@ -742,7 +742,7 @@ locals {
 }
 ```
 
-The collection could be updated with the list of records via [itsi_splunk_collection_entries](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/splunk_collection_entries) or with one record via [itsi_splunk_collection_entry](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/splunk_collection_entry):
+A collection can be updated with the list of records using the [itsi_splunk_collection_entries](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/splunk_collection_entries) resource or with a single record using the [itsi_splunk_collection_entry](https://registry.terraform.io/providers/TiVo/splunk-itsi/latest/docs/resources/splunk_collection_entry) resource:
 
 ```terraform
 resource "itsi_splunk_collection_entry" "service_attr" {
@@ -753,7 +753,7 @@ resource "itsi_splunk_collection_entry" "service_attr" {
 }
 ```
 
-After the apply command is performed, input lookup data could be verified with the search:
+After a Terraform apply command, the lookup table's data can be verified with a simple SPL search:
 ![guide_lookup_data](https://user-images.githubusercontent.com/10566979/172709724-30904c9f-f2dd-496c-b827-6929a38d3a4d.png)
 
 
